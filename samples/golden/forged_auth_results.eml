@@ -1,0 +1,12 @@
+Return-Path: <alerts@attacker.test>
+Authentication-Results: mx.attacker.test; spf=pass smtp.mailfrom=attacker.test; dkim=pass header.d=attacker.test; dmarc=pass header.from=attacker.test
+From: "Account Security" <alerts@attacker.test>
+Reply-To: alerts@attacker.test
+To: victim@example.com
+Subject: Account notice
+Date: Mon, 06 Jul 2026 09:05:00 +0000
+Message-ID: <forged-0001@attacker.test>
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+Please review recent activity on your account when convenient.

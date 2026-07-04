@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "phishing-email-triage-analyzer"
+version = "0.1.0"
+description = "Analyze suspicious .eml files and generate phishing triage reports."
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Abdullah Asiri" }]
+license = { text = "MIT" }
+dependencies = [
+    "beautifulsoup4>=4.12",
+    "dnspython>=2.6",
+    "Jinja2>=3.1",
+    "Markdown>=3.6",
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "python-multipart>=0.0.9",
+]
+
+[project.urls]
+Instagram = "https://instagram.com/0nl"
+GitHub = "https://github.com/nn8t"
+
+[project.optional-dependencies]
+dkim = ["dkimpy>=1.1.6"]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+phishing-triage = "phishing_triage.cli:main"
+phishing-triage-web = "phishing_triage.web:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+phishing_triage = ["templates/*.j2"]
+
+[tool.pytest.ini_options]
+addopts = "-q"
+testpaths = ["tests"]
+pythonpath = ["src"]

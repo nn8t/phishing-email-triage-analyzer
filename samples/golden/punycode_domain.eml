@@ -1,0 +1,12 @@
+Return-Path: <security@example.net>
+Authentication-Results: mx.google.com; spf=pass smtp.mailfrom=example.net; dkim=pass header.d=example.net; dmarc=pass header.from=example.net
+From: "Account Security" <security@example.net>
+Reply-To: security@example.net
+To: victim@example.com
+Subject: PayPal verify account
+Date: Mon, 06 Jul 2026 09:40:00 +0000
+Message-ID: <punycode-0001@example.net>
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+Verify your PayPal account now at https://xn--l-7sba6dbr.com/login

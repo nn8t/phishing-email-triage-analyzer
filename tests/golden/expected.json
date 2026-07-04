@@ -1,0 +1,119 @@
+{
+  "samples": [
+    {
+      "file": "benign_newsletter.eml",
+      "label": "benign",
+      "expected_risk_levels": ["Low", "Medium"],
+      "score_min": 0,
+      "score_max": 40,
+      "required_rule_ids": [],
+      "forbidden_rule_ids": [
+        "executable_or_script_attachment",
+        "brand_impersonation_high_risk_intent",
+        "untrusted_authentication_results_ignored"
+      ],
+      "notes": "Ordinary safe-looking newsletter must not be over-classified as High/Critical."
+    },
+    {
+      "file": "forged_auth_results.eml",
+      "label": "forged_auth_results",
+      "expected_risk_levels": ["Low", "Medium"],
+      "score_min": 0,
+      "score_max": 40,
+      "required_rule_ids": ["untrusted_authentication_results_ignored"],
+      "forbidden_rule_ids": ["trusted_authentication_results_used"],
+      "notes": "Authentication-Results from an untrusted authserv-id must never be treated as a real SPF/DKIM/DMARC pass, protecting the Phase 2 trust boundary."
+    },
+    {
+      "file": "trustwallet_brand_impersonation.eml",
+      "label": "brand_impersonation",
+      "expected_risk_levels": ["High", "Critical"],
+      "score_min": 85,
+      "score_max": 100,
+      "required_rule_ids": [
+        "brand_mention_unrelated_sender",
+        "brand_mention_unrelated_link_domain",
+        "wallet_verification_intent",
+        "brand_impersonation_high_risk_intent"
+      ],
+      "forbidden_rule_ids": [],
+      "notes": "Trust Wallet mention with unrelated sender/link domains and wallet-verification wording protects the Phase 8 brand/content logic."
+    },
+    {
+      "file": "paypal_lookalike_url.eml",
+      "label": "brand_lookalike_url",
+      "expected_risk_levels": ["High", "Critical"],
+      "score_min": 85,
+      "score_max": 100,
+      "required_rule_ids": [
+        "brand_lookalike_domain",
+        "brand_mention_unrelated_sender",
+        "brand_mention_unrelated_link_domain",
+        "payment_update_intent",
+        "brand_impersonation_high_risk_intent"
+      ],
+      "forbidden_rule_ids": [],
+      "notes": "PayPal lookalike domain (paypa1.example) with payment/account wording protects the Phase 9/10 lookalike and URL logic."
+    },
+    {
+      "file": "microsoft_provider_spam_signal.eml",
+      "label": "provider_signal",
+      "expected_risk_levels": ["High", "Critical"],
+      "score_min": 70,
+      "score_max": 100,
+      "required_rule_ids": ["microsoft_scl_9_junk_email"],
+      "forbidden_rule_ids": [],
+      "notes": "Microsoft SCL 9 + JunkEmail delivery header protects the Phase 6 provider header logic."
+    },
+    {
+      "file": "attachment_executable.eml",
+      "label": "executable_attachment",
+      "expected_risk_levels": ["High", "Critical"],
+      "score_min": 80,
+      "score_max": 100,
+      "required_rule_ids": ["executable_or_script_attachment"],
+      "forbidden_rule_ids": [],
+      "notes": "Executable attachment (.exe) with harmless text payload protects the Phase 11 attachment risk floor."
+    },
+    {
+      "file": "double_extension_invoice.eml",
+      "label": "double_extension_attachment",
+      "expected_risk_levels": ["High", "Critical"],
+      "score_min": 80,
+      "score_max": 100,
+      "required_rule_ids": ["double_extension_attachment", "executable_or_script_attachment"],
+      "forbidden_rule_ids": [],
+      "notes": "Double-extension attachment (invoice.pdf.exe) protects the double-extension detection logic."
+    },
+    {
+      "file": "html_hidden_text.eml",
+      "label": "html_obfuscation",
+      "expected_risk_levels": ["Medium", "High", "Critical"],
+      "score_min": 50,
+      "score_max": 90,
+      "required_rule_ids": ["hidden_text_detected", "zero_width_characters_detected"],
+      "forbidden_rule_ids": [],
+      "notes": "Hidden HTML text and zero-width characters combined with phishing intent protects the Phase 12 HTML obfuscation detection."
+    },
+    {
+      "file": "punycode_domain.eml",
+      "label": "punycode_domain",
+      "expected_risk_levels": ["High", "Critical"],
+      "score_min": 80,
+      "score_max": 100,
+      "required_rule_ids": ["punycode_domain_detected", "homoglyph_brand_lookalike_domain"],
+      "forbidden_rule_ids": [],
+      "notes": "Punycode domain with brand/credential context protects the Phase 10 punycode logic."
+    },
+    {
+      "file": "redirect_form_phish.eml",
+      "label": "redirect_form_phish",
+      "expected_risk_levels": ["High", "Critical"],
+      "score_min": 80,
+      "score_max": 100,
+      "required_rule_ids": ["redirect_parameter_to_external_domain", "suspicious_form_action"],
+      "forbidden_rule_ids": [],
+      "notes": "Redirect parameter to an external domain plus a credential-collecting form action protects the Phase 9/12 URL and form logic."
+    }
+  ]
+}

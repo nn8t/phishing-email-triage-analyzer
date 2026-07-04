@@ -1,0 +1,18 @@
+Return-Path: <news@example.com>
+Authentication-Results: mx.google.com; spf=pass smtp.mailfrom=example.com; dkim=pass header.d=example.com; dmarc=pass header.from=example.com
+From: "Example Co Newsletter" <news@example.com>
+Reply-To: news@example.com
+To: subscriber@example.org
+Subject: Your July newsletter from Example Co
+Date: Mon, 06 Jul 2026 09:00:00 +0000
+Message-ID: <newsletter-0001@example.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+Hello,
+
+Here is a quick roundup of what's new this month. Read the full posts on our
+blog at https://example.com/blog.
+
+Thanks for reading,
+The Example Co Team

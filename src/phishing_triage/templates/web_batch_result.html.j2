@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Batch Results - {{ batch.batch_id }}</title>
+  <style>
+    :root {
+      --bg: #f4f6f8; --surface: #fff; --text: #17212b; --muted: #657181; --line: #d8e0e8; --header: #0f2437;
+      --critical-bg: #fde8e7; --critical-fg: #a11d16; --high-bg: #ffeadb; --high-fg: #9a3d00; --medium-bg: #fff4d6; --medium-fg: #8a5a00; --low-bg: #e7f5ee; --low-fg: #17613d; --unknown-bg: #eef2f6; --unknown-fg: #4e5b68; --info-bg: #e7f0f8; --info-fg: #245b83;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: "Segoe UI", Arial, sans-serif; line-height: 1.5; }
+    header { background: var(--header); color: #fff; border-bottom: 4px solid #5aa1cf; }
+    .container { max-width: 1180px; margin: 0 auto; padding: 24px; }
+    .eyebrow { margin: 0 0 6px; color: #b9d6ea; font-size: 13px; font-weight: 700; text-transform: uppercase; }
+    h1 { margin: 0 0 8px; font-size: 30px; letter-spacing: 0; }
+    h2 { margin: 0 0 14px; font-size: 19px; }
+    .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 18px; box-shadow: 0 1px 2px rgba(16,31,46,.05); }
+    .label { color: var(--muted); font-size: 12px; font-weight: 800; text-transform: uppercase; }
+    .value { margin-top: 6px; font-size: 22px; font-weight: 800; overflow-wrap: anywhere; }
+    .table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+    table { width: 100%; min-width: 1050px; border-collapse: collapse; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; font-size: 14px; overflow-wrap: anywhere; }
+    th { background: #edf3f8; color: #24394d; font-weight: 800; white-space: nowrap; }
+    tr:last-child td { border-bottom: 0; }
+    .badge { display: inline-flex; align-items: center; min-height: 22px; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 800; white-space: nowrap; }
+    .badge-critical { background: var(--critical-bg); color: var(--critical-fg); } .badge-high { background: var(--high-bg); color: var(--high-fg); } .badge-medium { background: var(--medium-bg); color: var(--medium-fg); } .badge-low { background: var(--low-bg); color: var(--low-fg); } .badge-unknown { background: var(--unknown-bg); color: var(--unknown-fg); } .badge-likely-benign, .badge-needs-review { background: var(--info-bg); color: var(--info-fg); } .badge-suspicious { background: var(--high-bg); color: var(--high-fg); } .badge-likely-phishing { background: var(--critical-bg); color: var(--critical-fg); }
+    code { padding: 2px 5px; background: #eef3f7; border: 1px solid #d8e2eb; border-radius: 5px; font-family: Consolas, Monaco, monospace; overflow-wrap: anywhere; }
+    .button { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 8px 12px; border-radius: 6px; background: #245b83; color: #fff; font-weight: 800; text-decoration: none; }
+    .button.secondary { background: #edf3f8; color: #17324a; }
+    .button-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+    ul { margin: 8px 0 0; padding-left: 20px; }
+    footer { color: var(--muted); font-size: 13px; text-align: center; }
+    footer a { color: #245b83; text-decoration: none; font-weight: 700; }
+    @media (max-width: 850px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 560px) { .container { padding: 16px; } .grid { grid-template-columns: 1fr; } h1 { font-size: 25px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <p class="eyebrow">Phishing Email Triage Analyzer</p>
+      <h1>Batch Results Dashboard</h1>
+      <p>Batch ID: <code>{{ batch.batch_id }}</code></p>
+    </div>
+  </header>
+  <main class="container">
+    <section class="grid">
+      <div class="card"><div class="label">Total Emails</div><div class="value">{{ batch.total_files }}</div></div>
+      <div class="card"><div class="label">Analyzed</div><div class="value">{{ batch.successful_count }}</div></div>
+      <div class="card"><div class="label">Failed</div><div class="value">{{ batch.failed_count }}</div></div>
+      <div class="card"><div class="label">Average Risk</div><div class="value">{{ batch.average_risk_score }}</div></div>
+      <div class="card"><div class="label">Critical</div><div class="value">{{ batch.critical_count }}</div></div>
+      <div class="card"><div class="label">High</div><div class="value">{{ batch.high_count }}</div></div>
+      <div class="card"><div class="label">Medium</div><div class="value">{{ batch.medium_count }}</div></div>
+      <div class="card"><div class="label">Low</div><div class="value">{{ batch.low_count }}</div></div>
+    </section>
+
+    <section class="card">
+      <h2>Highest Risk Email</h2>
+      {% if batch.highest_risk_result %}
+      <p><code>{{ batch.highest_risk_result.original_filename|mask_pii }}</code> scored {{ batch.highest_risk_result.risk_score }}/100 with <span class="badge badge-{{ batch.highest_risk_result.risk_level|badge_class }}">{{ batch.highest_risk_result.risk_level }}</span>. Verdict: <strong>{{ batch.highest_risk_result.assessment_verdict }}</strong>.</p>
+      {% elif batch.highest_risk_email %}
+      <p><code>{{ batch.highest_risk_email|mask_pii }}</code> had the highest risk level: <span class="badge badge-{{ batch.highest_risk_level|badge_class }}">{{ batch.highest_risk_level }}</span>.</p>
+      {% else %}
+      <p>No emails were successfully analyzed.</p>
+      {% endif %}
+      <div class="button-row">
+        {% if batch.batch_html_summary_rel %}<a class="button" href="/reports/{{ batch.batch_html_summary_rel }}">Download Batch Summary HTML</a>{% endif %}
+        {% if batch.batch_md_summary_rel %}<a class="button secondary" href="/download/{{ batch.batch_md_summary_rel }}">Download Batch Summary Markdown</a>{% endif %}
+        <a class="button secondary" href="/">Analyze More Emails</a>
+      </div>
+    </section>
+
+    <section class="card" style="margin-top:18px;">
+      <h2>Analyzed Emails</h2>
+      <div class="table-wrap">
+        <table>
+          <tr>
+            <th>Original File Name</th><th>Risk Level</th><th>Risk Score</th><th>Verdict</th><th>Sender Domain</th>
+            <th>URLs</th><th>Attachments</th><th>Top Finding</th><th>Status</th><th>Reports</th>
+          </tr>
+          {% for result in batch.results %}
+          <tr>
+            <td><code>{{ result.original_filename|mask_pii }}</code></td>
+            <td><span class="badge badge-{{ result.risk_level|badge_class }}">{{ result.risk_level }}</span></td>
+            <td>{{ result.risk_score }}</td>
+            <td>{{ result.assessment_verdict }}</td>
+            <td><code>{{ result.sender_domain }}</code></td>
+            <td>{{ result.url_count }}</td>
+            <td>{{ result.attachment_count }}</td>
+            <td>{{ result.top_finding|mask_pii }}</td>
+            <td>{{ result.status }}</td>
+            <td>
+              {% if result.html_report_rel %}
+              <a class="button" href="/reports/{{ result.html_report_rel }}">Open HTML Report</a>
+              <a class="button secondary" href="/download/{{ result.html_report_rel }}">Download HTML</a>
+              <a class="button secondary" href="/download/{{ result.md_report_rel }}">Download Markdown</a>
+              {% else %}
+              {{ result.error_message or "Report unavailable" }}
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="10">No valid emails were analyzed.</td></tr>
+          {% endfor %}
+        </table>
+      </div>
+    </section>
+
+    {% if batch.skipped_files or batch.failed_files %}
+    <section class="card" style="margin-top:18px;">
+      <h2>Skipped or Failed Files</h2>
+      <ul>
+        {% for item in batch.skipped_files %}
+        <li><code>{{ item.original_filename|mask_pii }}</code>: {{ item.reason|mask_pii }}</li>
+        {% endfor %}
+        {% for item in batch.failed_files %}
+        <li><code>{{ item.original_filename|mask_pii }}</code>: {{ item.reason|mask_pii }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </main>
+  <footer class="container">
+    Created by Abdullah Asiri |
+    <a href="https://instagram.com/0nl">Instagram: @0nl</a> |
+    <a href="https://github.com/nn8t">GitHub: nn8t</a>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,13 @@
+Return-Path: <billing@example.net>
+Authentication-Results: mx.google.com; spf=pass smtp.mailfrom=example.net; dkim=pass header.d=example.net; dmarc=pass header.from=example.net
+From: "PayPal Billing" <billing@example.net>
+Reply-To: billing@example.net
+To: victim@example.com
+Subject: PayPal payment update required
+Date: Mon, 06 Jul 2026 09:15:00 +0000
+Message-ID: <paypal-0001@example.net>
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+Your PayPal payment details need to be updated. Update payment details and
+verify your account login now at https://paypa1.example/billing/payment

@@ -1,0 +1,1085 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Phishing Email Triage Report - {{ analysis.parsed_email.file_name|mask_pii }}</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f6f8;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --text: #17212b;
+      --muted: #657181;
+      --line: #d8e0e8;
+      --header: #0f2437;
+      --accent: #2f6f9f;
+      --low-bg: #e7f5ee;
+      --low-fg: #17613d;
+      --medium-bg: #fff4d6;
+      --medium-fg: #8a5a00;
+      --high-bg: #ffeadb;
+      --high-fg: #9a3d00;
+      --critical-bg: #fde8e7;
+      --critical-fg: #a11d16;
+      --unknown-bg: #eef2f6;
+      --unknown-fg: #4e5b68;
+      --pass-bg: #e4f4ec;
+      --pass-fg: #13633d;
+      --fail-bg: #fbe7e8;
+      --fail-fg: #a11d16;
+      --warning-bg: #fff1d1;
+      --warning-fg: #875400;
+      --info-bg: #e7f0f8;
+      --info-fg: #245b83;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+      line-height: 1.5;
+    }
+
+    .page {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .report-header {
+      background: var(--header);
+      color: #fff;
+      border-bottom: 4px solid #5aa1cf;
+    }
+
+    .header-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 28px 24px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 24px;
+      align-items: center;
+    }
+
+    .eyebrow {
+      margin: 0 0 4px;
+      color: #b9d6ea;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+    }
+
+    h1, h2, h3, p { margin-top: 0; }
+
+    h1 {
+      margin-bottom: 10px;
+      font-size: 30px;
+      line-height: 1.15;
+      letter-spacing: 0;
+    }
+
+    h2 {
+      margin-bottom: 14px;
+      font-size: 18px;
+      color: #13293d;
+      letter-spacing: 0;
+    }
+
+    h3 {
+      margin: 18px 0 10px;
+      font-size: 15px;
+      color: #24394d;
+      letter-spacing: 0;
+    }
+
+    .header-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      color: #d8e6f3;
+      font-size: 14px;
+    }
+
+    .header-score {
+      min-width: 190px;
+      padding: 16px;
+      background: rgba(255, 255, 255, .08);
+      border: 1px solid rgba(255, 255, 255, .18);
+      border-radius: 8px;
+      text-align: right;
+    }
+
+    .score-number {
+      display: block;
+      margin-top: 6px;
+      font-size: 42px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .score-label {
+      color: #c7dced;
+      font-size: 13px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .metric-card,
+    .section-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: 0 1px 2px rgba(16, 31, 46, .05);
+    }
+
+    .metric-card {
+      padding: 16px;
+    }
+
+    .metric-label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .metric-value {
+      margin-top: 6px;
+      font-size: 20px;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+
+    .section-card {
+      margin-top: 18px;
+      padding: 18px;
+    }
+
+    .section-intro {
+      margin-bottom: 14px;
+      color: var(--muted);
+    }
+
+    .callout {
+      padding: 12px 14px;
+      background: var(--surface-soft);
+      border: 1px solid var(--line);
+      border-left: 4px solid var(--accent);
+      border-radius: 8px;
+    }
+
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .status-item {
+      padding: 10px;
+      background: var(--surface-soft);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      min-width: 0;
+    }
+
+    .status-label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .status-value {
+      margin-top: 4px;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+
+    .finding-list {
+      display: grid;
+      gap: 8px;
+      margin: 12px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .finding-list li {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 10px;
+      align-items: start;
+      padding: 10px;
+      background: var(--surface-soft);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+    }
+
+    table {
+      width: 100%;
+      min-width: 760px;
+      border-collapse: collapse;
+    }
+
+    .compact-table { min-width: 560px; }
+    .wide-table { min-width: 980px; }
+
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+      font-size: 14px;
+    }
+
+    th {
+      background: #edf3f8;
+      color: #24394d;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    tr:last-child td { border-bottom: 0; }
+
+    .ioc,
+    code {
+      display: inline;
+      max-width: 100%;
+      padding: 2px 5px;
+      background: #eef3f7;
+      border: 1px solid #d8e2eb;
+      border-radius: 5px;
+      color: #102a43;
+      font-family: Consolas, Monaco, "Courier New", monospace;
+      font-size: 13px;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .url-cell {
+      min-width: 300px;
+      max-width: 520px;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      min-height: 22px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .badge-low { background: var(--low-bg); color: var(--low-fg); }
+    .badge-medium { background: var(--medium-bg); color: var(--medium-fg); }
+    .badge-high { background: var(--high-bg); color: var(--high-fg); }
+    .badge-critical { background: var(--critical-bg); color: var(--critical-fg); }
+    .badge-warning { background: var(--warning-bg); color: var(--warning-fg); }
+    .badge-unknown { background: var(--unknown-bg); color: var(--unknown-fg); }
+    .badge-fail { background: var(--fail-bg); color: var(--fail-fg); }
+    .badge-pass { background: var(--pass-bg); color: var(--pass-fg); }
+    .badge-likely-benign,
+    .badge-needs-review { background: var(--info-bg); color: var(--info-fg); }
+    .badge-suspicious { background: var(--high-bg); color: var(--high-fg); }
+    .badge-likely-phishing { background: var(--critical-bg); color: var(--critical-fg); }
+    .badge-informational,
+    .badge-info { background: var(--info-bg); color: var(--info-fg); }
+    .badge-trusted { background: var(--pass-bg); color: var(--pass-fg); }
+    .badge-untrusted { background: var(--fail-bg); color: var(--fail-fg); }
+    .badge-inconclusive { background: var(--warning-bg); color: var(--warning-fg); }
+
+    .muted { color: var(--muted); }
+
+    .auth-detail {
+      margin-top: 8px;
+      color: var(--muted);
+    }
+
+    .clean-list {
+      margin: 8px 0 0;
+      padding-left: 18px;
+    }
+
+    .clean-list li + li { margin-top: 4px; }
+    .score-notes { margin-top: 12px; }
+
+    .evidence-group + .evidence-group { margin-top: 18px; }
+
+    .report-footer {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0 24px 28px;
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+    }
+
+    @media (max-width: 900px) {
+      .header-inner { grid-template-columns: 1fr; }
+      .header-score { text-align: left; }
+      .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .status-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 620px) {
+      .page { padding: 14px; }
+      .header-inner { padding: 22px 14px; }
+      h1 { font-size: 24px; }
+      .summary-grid { grid-template-columns: 1fr; }
+      .status-grid { grid-template-columns: 1fr; }
+      .section-card { padding: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="report-header">
+    <div class="header-inner">
+      <div>
+        <p class="eyebrow">Phishing Email Triage Analyzer</p>
+        <h1>Phishing Email Triage Report</h1>
+        <div class="header-meta">
+          <span>Analyzed file: <code class="ioc">{{ analysis.parsed_email.file_name|mask_pii }}</code></span>
+          <span>Generated: {{ analysis.generated_at.isoformat() }}</span>
+        </div>
+      </div>
+      <div class="header-score">
+        <span class="badge badge-{{ analysis.risk.level|badge_class }}">{{ analysis.risk.level }}</span>
+        <span class="score-number">{{ analysis.risk.score }}</span>
+        <span class="score-label">Risk Score / 100</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="summary-grid" aria-label="Report summary">
+      <div class="metric-card">
+        <div class="metric-label">Risk Level</div>
+        <div class="metric-value"><span class="badge badge-{{ analysis.risk.level|badge_class }}">{{ analysis.risk.level }}</span></div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Assessment Verdict</div>
+        <div class="metric-value"><span class="badge badge-{{ analysis.risk.assessment_verdict|badge_class }}">{{ analysis.risk.assessment_verdict }}</span></div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Sender Domain</div>
+        <div class="metric-value"><code class="ioc">{{ analysis.parsed_email.from_domain or "Unknown" }}</code></div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">URLs Found</div>
+        <div class="metric-value">{{ analysis.url_indicators|length }}</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Attachments</div>
+        <div class="metric-value">{{ analysis.parsed_email.attachments|length }}</div>
+      </div>
+    </section>
+
+    <section class="section-card">
+      <h2>Executive Summary</h2>
+      <p class="callout">{{ report.executive_summary|mask_pii }}</p>
+      <div class="status-grid">
+        <div class="status-item">
+          <div class="status-label">Authentication Evidence</div>
+          <div class="status-value">{{ report.authentication_status|title }}</div>
+        </div>
+        <div class="status-item">
+          <div class="status-label">Provider Signals</div>
+          <div class="status-value">{{ report.provider_signal_status }}</div>
+        </div>
+        <div class="status-item">
+          <div class="status-label">Score Floor</div>
+          <div class="status-value">{{ report.score_floor_applied if report.score_floor_applied else "Not applied" }}</div>
+        </div>
+        <div class="status-item">
+          <div class="status-label">Dangerous Indicators</div>
+          <div class="status-value">{{ "Found" if report.dangerous_indicators_found else "Not found" }}</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-card">
+      <h2>Assessment Verdict</h2>
+      <div class="table-wrap">
+        <table class="compact-table">
+          <tr><th>Field</th><th>Value</th></tr>
+          <tr><td>Verdict</td><td><span class="badge badge-{{ analysis.risk.assessment_verdict|badge_class }}">{{ analysis.risk.assessment_verdict }}</span></td></tr>
+          <tr><td>Final risk level</td><td><span class="badge badge-{{ analysis.risk.level|badge_class }}">{{ analysis.risk.level }}</span></td></tr>
+          <tr><td>Final score</td><td>{{ analysis.risk.score }}/100</td></tr>
+          <tr><td>Interpretation</td><td>This report is a triage aid. Authentication, provider, sender, URL, attachment, and content evidence should be reviewed together before action is taken.</td></tr>
+        </table>
+      </div>
+    </section>
+
+    <section class="section-card">
+      <h2>Top Reasons</h2>
+      {% if report.top_reasons %}
+      <div class="table-wrap">
+        <table class="wide-table">
+          <tr><th>Rule</th><th>Title</th><th>Category</th><th>Severity</th><th>Score Impact</th><th>Floor</th><th>Evidence</th></tr>
+          {% for reason in report.top_reasons %}
+          <tr>
+            <td><code class="ioc">{{ reason.rule_id }}</code></td>
+            <td><strong>{{ reason.title }}</strong></td>
+            <td>{{ reason.category }}</td>
+            <td><span class="badge badge-{{ reason.severity|badge_class }}">{{ reason.severity }}</span></td>
+            <td>{{ "+" if reason.score_delta > 0 else "" }}{{ reason.score_delta }}</td>
+            <td>{% if reason.floor %}Final score at least {{ reason.floor }}{% else %}<span class="muted">None</span>{% endif %}</td>
+            <td>{{ reason.evidence|mask_pii }}</td>
+          </tr>
+          {% endfor %}
+        </table>
+      </div>
+      {% else %}
+      <p>No scored findings were generated. Continue reviewing sender identity, links, and authentication context before treating the message as safe.</p>
+      {% endif %}
+    </section>
+
+    <section class="section-card">
+      <h2>Immediate Remediation</h2>
+      <ol class="clean-list">
+        {% for step in report.immediate_remediation %}
+        <li>{{ step }}</li>
+        {% endfor %}
+      </ol>
+    </section>
+
+    <section class="section-card">
+      <h2>Scoring Breakdown</h2>
+      {% set score_before_floor = analysis.risk.score_before_floor|default(0, true) %}
+      {% set score_floor_applied = analysis.risk.score_floor_applied|default(0, true) %}
+      <div class="table-wrap">
+        <table class="wide-table">
+          <tr><th>Rule</th><th>Category</th><th>Severity</th><th>Score Impact</th><th>Floor</th><th>Evidence</th></tr>
+          {% for finding in analysis.risk.findings %}
+          <tr>
+            <td><code class="ioc">{{ finding.rule_id }}</code></td>
+            <td>{{ finding.category }}</td>
+            <td><span class="badge badge-{{ finding.severity|badge_class }}">{{ finding.severity }}</span></td>
+            <td>{{ "+" if finding.score_delta > 0 else "" }}{{ finding.score_delta }}</td>
+            <td>{{ finding.optional_score_floor if finding.optional_score_floor is not none else "-" }}</td>
+            <td>{{ finding.evidence_message|mask_pii }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6">No findings were generated.</td></tr>
+          {% endfor %}
+        </table>
+      </div>
+      <div class="table-wrap">
+        <table class="compact-table">
+          <tr><th>Field</th><th>Value</th></tr>
+          <tr><td>Base score</td><td>0</td></tr>
+          <tr><td>Score before floor</td><td>{{ score_before_floor }}</td></tr>
+          <tr><td>Score floor applied</td><td>{{ score_floor_applied if score_floor_applied else "None" }}</td></tr>
+          <tr><td>Final score</td><td>{{ analysis.risk.score }}</td></tr>
+          <tr><td>Final risk level</td><td><span class="badge badge-{{ analysis.risk.level|badge_class }}">{{ analysis.risk.level }}</span></td></tr>
+          <tr><td>Final verdict</td><td><span class="badge badge-{{ analysis.risk.assessment_verdict|badge_class }}">{{ analysis.risk.assessment_verdict }}</span></td></tr>
+        </table>
+      </div>
+      {% if score_floor_applied %}
+      <p class="auth-detail">Score floor applied: this finding requires the final score to be at least {{ score_floor_applied }}.</p>
+      {% else %}
+      <p class="auth-detail">No score floor was applied.</p>
+      {% endif %}
+      {% if report.scoring_notes %}
+      <ul class="clean-list score-notes">
+        {% for note in report.scoring_notes %}
+        <li>{{ note }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </section>
+
+    <section class="section-card">
+      <h2>Provider Security Signals</h2>
+      {% set provider = analysis.risk.provider_signals|default(none, true) %}
+      {% set provider_name = provider.provider_name|default("", true) if provider else "" %}
+      {% if provider_name %}
+      {% set microsoft_scl = provider.microsoft_scl|default(none) %}
+      {% set proton_spam_score = provider.proton_spam_score|default(none) %}
+      <div class="table-wrap">
+        <table class="compact-table">
+          <tr><th>Field</th><th>Value</th></tr>
+          <tr><td>Provider</td><td><code class="ioc">{{ provider_name }}</code></td></tr>
+          <tr><td>Microsoft SCL</td><td>{{ microsoft_scl if microsoft_scl is not none else "Not present" }}</td></tr>
+          <tr><td>JunkEmail detected</td><td>{{ "Yes" if provider.microsoft_junk_email_detected|default(false) else "No" }}</td></tr>
+          <tr><td>dest:J detected</td><td>{{ "Yes" if provider.microsoft_dest_j_detected|default(false) else "No" }}</td></tr>
+          <tr><td>SID result</td><td><code class="ioc">{{ provider.microsoft_sid_result|default("", true) or "Not present" }}</code></td></tr>
+          <tr><td>Sender IP</td><td><code class="ioc">{{ provider.microsoft_sender_ip|default("", true) or "Not present" }}</code></td></tr>
+          <tr><td>AuthAs</td><td><code class="ioc">{{ provider.microsoft_auth_as|default("", true) or "Not present" }}</code></td></tr>
+          <tr><td>Proton X-Spam</td><td>{{ "Yes" if provider.proton_spam_yes|default(false) else "No" }}</td></tr>
+          <tr><td>Proton spam score</td><td>{{ proton_spam_score if proton_spam_score is not none else "Not present" }}</td></tr>
+          <tr><td>Proton spam action</td><td><code class="ioc">{{ provider.proton_spam_action|default("", true) or "Not present" }}</code></td></tr>
+          <tr><td>Proton origin</td><td><code class="ioc">{{ provider.proton_origin|default("", true) or "Not present" }}</code></td></tr>
+        </table>
+      </div>
+      {% set provider_findings = analysis.risk.factors|selectattr("category", "equalto", "Provider Security")|list %}
+      {% if provider_findings %}
+      <ul class="clean-list">
+        {% for factor in provider_findings %}
+        <li>{{ factor.description }}: {{ factor.evidence|mask_pii }}</li>
+        {% endfor %}
+      </ul>
+      {% elif analysis.risk.factors|selectattr("category", "equalto", "Content")|list or analysis.risk.factors|selectattr("category", "equalto", "URL")|list %}
+      <p class="muted">Provider spam score is low, but strong content and URL indicators are present. Provider verdict should not override phishing evidence.</p>
+      {% endif %}
+      {% else %}
+      <p>No Microsoft or ProtonMail provider spam-filter headers were present on this message.</p>
+      {% endif %}
+    </section>
+
+    <section class="section-card">
+      <h2>Brand Impersonation / Brand Alignment</h2>
+      {% set brand_signals = analysis.brand_signals|default([], true) %}
+      {% if brand_signals %}
+      <div class="table-wrap">
+        <table class="wide-table">
+          <tr><th>Brand</th><th>Matched</th><th>Expected Domains</th><th>Sender Domain</th><th>Link Domains</th><th>Alignment</th><th>Unrelated Link Domains</th></tr>
+          {% for signal in brand_signals %}
+          <tr>
+            <td><strong>{{ signal.brand_name }}</strong></td>
+            <td>{{ signal.matched_text|mask_pii }} <span class="muted">({{ signal.matched_source }})</span></td>
+            <td><code class="ioc">{{ signal.expected_domains|join_list }}</code></td>
+            <td><code class="ioc">{{ signal.sender_domain or "Unknown" }}</code></td>
+            <td><code class="ioc">{{ signal.link_domains|join_list }}</code></td>
+            <td>
+              <div class="badge-row">
+                <span class="badge badge-{{ 'pass' if signal.aligned_sender else 'unknown' }}">Sender {{ "aligned" if signal.aligned_sender else "not aligned" }}</span>
+                <span class="badge badge-{{ 'pass' if signal.aligned_links else 'unknown' }}">Links {{ "aligned" if signal.aligned_links else "not aligned" }}</span>
+                {% if signal.impersonation_suspected %}<span class="badge badge-high">Mismatch observed</span>{% endif %}
+              </div>
+            </td>
+            <td><code class="ioc">{{ signal.unrelated_links|join_list }}</code></td>
+          </tr>
+          {% endfor %}
+        </table>
+      </div>
+      {% set brand_findings = analysis.risk.factors|selectattr("category", "equalto", "Brand Impersonation")|list %}
+      {% if brand_findings %}
+      <ul class="clean-list">
+        {% for factor in brand_findings %}
+        <li>{{ factor.description }}: {{ factor.evidence|mask_pii }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% else %}
+      <p>No known brand claim or brand-domain alignment signal was identified.</p>
+      {% endif %}
+    </section>
+
+    <section class="section-card">
+      <h2>Trust Signals</h2>
+      {% set trust_reduction = analysis.risk.trust_reduction|default(none, true) %}
+      {% if analysis.risk.trust_signals %}
+      <ul class="clean-list">
+        {% for signal in analysis.risk.trust_signals %}
+        <li>{{ signal|mask_pii }}</li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p>No strong trust signals were identified.</p>
+      {% endif %}
+      <div class="table-wrap">
+        <table class="compact-table">
+          <tr><th>Field</th><th>Value</th></tr>
+          <tr><td>Raw trust reduction (before cap)</td><td>{{ trust_reduction.raw_reduction|default(0, true) if trust_reduction else 0 }}</td></tr>
+          <tr><td>Applied trust reduction</td><td>{{ trust_reduction.applied_reduction|default(0, true) if trust_reduction else 0 }}{% if trust_reduction and trust_reduction.capped|default(false) %} (capped){% endif %}</td></tr>
+          <tr><td>Trust reduction blocked</td><td>{{ "Yes" if trust_reduction and trust_reduction.blocked|default(false) else "No" }}</td></tr>
+        </table>
+      </div>
+      {% if trust_reduction and trust_reduction.blocked|default(false) %}
+      <p class="auth-detail">{{ trust_reduction.blocked_reason|default("Trust reduction was not applied because suspicious indicators are present.", true) }}</p>
+      {% endif %}
+    </section>
+
+    <section class="section-card">
+      <h2>Sender Infrastructure / ESP / SaaS Context</h2>
+      {% set esp_context = analysis.risk.esp_context|default(none, true) %}
+      {% if esp_context and esp_context.detected|default(false) %}
+      <div class="table-wrap">
+        <table class="compact-table">
+          <tr><th>Field</th><th>Value</th></tr>
+          <tr><td>ESP/SaaS infrastructure detected</td><td>Yes</td></tr>
+          <tr><td>Provider</td><td><code class="ioc">{{ esp_context.provider_name|default("", true) or esp_context.matched_domain|default("", true) }}</code></td></tr>
+          <tr><td>Matched domain</td><td><code class="ioc">{{ esp_context.matched_domain|default("", true) or "Unknown" }}</code></td></tr>
+          <tr><td>Signal source</td><td>{{ esp_context.matched_signal_type|default("", true) or "Unknown" }}</td></tr>
+          <tr><td>Used as a positive trust signal</td><td>No</td></tr>
+          <tr><td>Platform authenticated (trusted)</td><td>{{ "Yes" if esp_context.is_platform_authenticated|default(false) else "No" }}</td></tr>
+          <tr><td>Claimed brand aligns with platform</td><td>{{ "Yes" if esp_context.is_brand_aligned|default(false) else "No" }}</td></tr>
+          <tr><td>Possible ESP/SaaS abuse suspected</td><td>{{ "Yes" if esp_context.is_possible_saas_abuse|default(false) else "No" }}</td></tr>
+        </table>
+      </div>
+      {% else %}
+      <p>No known ESP/SaaS infrastructure was detected from Return-Path, trusted Authentication-Results, DKIM, or Message-ID signals.</p>
+      {% endif %}
+      {% if analysis.risk.esp_findings %}
+      <ul class="clean-list">
+        {% for finding in analysis.risk.esp_findings %}
+        <li>{{ finding|mask_pii }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      <p class="muted">Known ESP/SaaS infrastructure is delivery context only. Authentication passing for the platform does not prove the claimed brand authorized the message.</p>
+    </section>
+
+    <section class="section-card">
+      <h2>Technical Details / Metadata</h2>
+      <p class="section-intro">
+        The following sections preserve sender, authentication, alignment, URL, attachment, HTML, domain, and routing details used for triage. User-controlled email content is escaped and email HTML is not rendered.
+      </p>
+    </section>
+
+    <section class="section-card">
+      <h2>Sender Analysis</h2>
+      <div class="table-wrap">
+        <table class="compact-table">
+          <tr><th>Field</th><th>Value</th></tr>
+          <tr><td>From Header</td><td><code class="ioc">{{ analysis.parsed_email.from_header or "Not present" }}</code></td></tr>
+          <tr><td>From Email</td><td><code class="ioc">{{ analysis.parsed_email.from_email or "Unknown" }}</code></td></tr>
+          <tr><td>From Domain</td><td><code class="ioc">{{ analysis.parsed_email.from_domain or "Unknown" }}</code></td></tr>
+          <tr><td>Reply-To</td><td><code class="ioc">{{ analysis.parsed_email.reply_to_email or analysis.parsed_email.reply_to_header or "Not present" }}</code></td></tr>
+          <tr><td>Reply-To Domain</td><td><code class="ioc">{{ analysis.parsed_email.reply_to_domain or "Unknown" }}</code></td></tr>
+          <tr><td>Return-Path</td><td><code class="ioc">{{ analysis.parsed_email.return_path_email or analysis.parsed_email.return_path_header or "Not present" }}</code></td></tr>
+          <tr><td>Return-Path Domain</td><td><code class="ioc">{{ analysis.parsed_email.return_path_domain or "Unknown" }}</code></td></tr>
+          <tr><td>Subject</td><td>{{ analysis.parsed_email.subject or "Not present" }}</td></tr>
+          <tr><td>Date</td><td>{{ analysis.parsed_email.date or "Not present" }}</td></tr>
+          <tr><td>Message-ID</td><td><code class="ioc">{{ analysis.parsed_email.message_id or "Not present" }}</code></td></tr>
+        </table>
+      </div>
+    </section>
+
+    <section class="section-card">
+      <h2>Authentication Results</h2>
+      <div class="table-wrap">
+        <table>
+          <tr><th>Method</th><th>Result</th><th>Status</th><th>Domain</th><th>Evidence</th></tr>
+          {% for finding in analysis.authentication.findings() %}
+          <tr>
+            <td><strong>{{ finding.method }}</strong></td>
+            <td>{{ finding|auth_result_label }}</td>
+            <td><span class="badge badge-{{ finding.status|badge_class }}">{{ finding.status }}</span></td>
+            <td><code class="ioc">{{ finding.domain or "Unknown" }}</code></td>
+            <td>
+                  <div>{{ finding.details }}</div>
+                  {% if finding.record %}<div class="auth-detail">DNS record: <code class="ioc">{{ finding.record }}</code></div>{% endif %}
+                  {% if finding.evidence %}
+                  <ul class="clean-list">
+                    {% for item in finding.evidence %}
+                    <li>{{ item }}</li>
+                    {% endfor %}
+                  </ul>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </table>
+      </div>
+    </section>
+
+    <section class="section-card">
+      <h2>Authentication Trust Boundary</h2>
+      <p class="section-intro">
+        Authentication-Results headers are self-reported by whichever mail server writes them, so a saved
+        <code class="ioc">.eml</code> file can contain a header forged by the original sender. Only a header whose
+        authserv-id matches a configured trusted receiving provider is used as SPF/DKIM/DMARC evidence.
+      </p>
+      <div class="table-wrap">
+        <table class="compact-table">
+          <tr><th>Field</th><th>Value</th></tr>
+          <tr>
+            <td>Authentication source</td>
+            <td><span class="badge badge-{{ analysis.authentication.trust.authentication_source|badge_class }}">{{ analysis.authentication.trust.authentication_source }}</span></td>
+          </tr>
+          <tr><td>Trusted authserv-id used</td><td><code class="ioc">{{ analysis.authentication.trust.selected_trusted_authserv_id or "None" }}</code></td></tr>
+          <tr><td>Trusted headers</td><td>{{ analysis.authentication.trust.trusted_headers|length }}</td></tr>
+          <tr><td>Untrusted headers</td><td>{{ analysis.authentication.trust.untrusted_headers|length }}</td></tr>
+          <tr><td>Unknown/malformed headers</td><td>{{ analysis.authentication.trust.unknown_headers|length }}</td></tr>
+          <tr><td>Selected SPF result</td><td><code class="ioc">{{ analysis.authentication.trust.spf_result or "Not available" }}</code></td></tr>
+          <tr><td>Selected DKIM result</td><td><code class="ioc">{{ analysis.authentication.trust.dkim_result or "Not available" }}</code></td></tr>
+          <tr><td>Selected DMARC result</td><td><code class="ioc">{{ analysis.authentication.trust.dmarc_result or "Not available" }}</code></td></tr>
+        </table>
+      </div>
+      {% if analysis.authentication.trust.dmarc_result == "bestguesspass" %}
+      <p class="auth-detail">
+        DMARC bestguesspass was observed. It is provider-inferred and was not treated as a full DMARC pass.
+        Classification: weak/inferred alignment - not used as a strong trust signal.
+      </p>
+      {% endif %}
+      {% if analysis.authentication.trust.ignored_headers %}
+      <h3>Ignored Authentication-Results Headers</h3>
+      <ul class="clean-list">
+        {% for header in analysis.authentication.trust.ignored_headers %}
+        <li>
+          Untrusted Authentication-Results header observed. It was not used as a trust signal.
+          <br><span class="muted">authserv-id: <code class="ioc">{{ header.authserv_id or "Unknown" }}</code> - {{ header.raw|mask_pii }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% if analysis.authentication.trust.notes %}
+      <ul class="clean-list">
+        {% for note in analysis.authentication.trust.notes %}
+        <li>{{ note }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </section>
+
+    <section class="section-card">
+      <h2>Domain Alignment</h2>
+      <div class="table-wrap">
+        <table class="compact-table">
+          <tr><th>Check</th><th>Result</th></tr>
+          <tr>
+            <td>From vs Reply-To</td>
+            <td><span class="badge badge-{{ 'high' if analysis.alignment.reply_to_mismatch else 'pass' }}">{{ "Mismatch" if analysis.alignment.reply_to_mismatch else "Aligned or unavailable" }}</span></td>
+          </tr>
+          <tr>
+            <td>From vs Return-Path</td>
+            <td>
+              {% if analysis.alignment.return_path_mismatch and analysis.risk.known_esp_return_path %}
+              <span class="badge badge-info">Third-party sender infrastructure detected</span>
+              {% else %}
+              <span class="badge badge-{{ 'medium' if analysis.alignment.return_path_mismatch else 'pass' }}">{{ "Mismatch" if analysis.alignment.return_path_mismatch else "Aligned or unavailable" }}</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% for detail in analysis.alignment.details %}
+          <tr>
+            <td>Evidence</td>
+            <td>
+              {% if "Return-Path" in detail and analysis.risk.known_esp_return_path %}
+              Return-Path uses known ESP/SaaS infrastructure. This is delivery infrastructure context only and does not prove the message is safe.
+              {% else %}
+              {{ detail|mask_pii }}
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </table>
+      </div>
+    </section>
+
+    <section class="section-card">
+      <h2>URL Risk Signals</h2>
+      {% if analysis.url_indicators %}
+      <div class="table-wrap">
+        <table class="wide-table">
+          <tr><th>Original URL</th><th>Host</th><th>Registered Domain</th><th>Decoded Hostname</th><th>Redirect Target</th><th>Risk Evidence</th></tr>
+          {% for indicator in analysis.url_indicators %}
+          {% set url_reasons = indicator.reasons|default([], true) %}
+          {% set url_notes = indicator.notes|default([], true) %}
+          <tr>
+            <td class="url-cell"><code class="ioc">{{ indicator.url|mask_pii }}</code></td>
+            <td><code class="ioc">{{ indicator.hostname or indicator.domain or "Unknown" }}</code></td>
+            <td><code class="ioc">{{ indicator.registered_domain or "Unknown" }}</code></td>
+            <td><code class="ioc">{{ indicator.decoded_hostname or "Not present" }}</code></td>
+            <td>{% if indicator.redirect_target_domain %}<code class="ioc">{{ indicator.redirect_target_domain }}</code>{% else %}<span class="muted">None</span>{% endif %}</td>
+            <td>
+              {% if url_reasons or url_notes %}
+              <ul class="clean-list">
+                {% for reason in url_reasons %}<li>{{ reason|mask_pii }}</li>{% endfor %}
+                {% for note in url_notes %}<li>{{ note|mask_pii }}</li>{% endfor %}
+              </ul>
+              {% else %}
+              <span class="muted">No URL-specific parser risk signal.</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </table>
+      </div>
+      {% else %}
+      <p>No URLs were found.</p>
+      {% endif %}
+    </section>
+
+    <section class="section-card">
+      <h2>URL Indicators</h2>
+      <div class="table-wrap">
+        <table class="wide-table">
+          <tr><th>URL</th><th>Source</th><th>Domain</th><th>Indicators</th><th>Visible Text</th></tr>
+          {% for indicator in analysis.url_indicators %}
+          {% set url_reasons = indicator.reasons|default([], true) %}
+          {% set url_notes = indicator.notes|default([], true) %}
+          <tr>
+            <td class="url-cell"><code class="ioc">{{ indicator.url|mask_pii }}</code></td>
+            <td>{{ indicator.source|source_label }}</td>
+            <td><code class="ioc">{{ indicator.domain or "Unknown" }}</code></td>
+            <td>
+              <div class="badge-row">
+                {% if indicator.is_url_shortener %}<span class="badge badge-medium">Shortener</span>{% endif %}
+                {% if indicator.uses_ip_address %}<span class="badge badge-high">IP Host</span>{% endif %}
+                {% if indicator.is_punycode %}<span class="badge badge-high">Punycode</span>{% endif %}
+                {% if indicator.has_mismatched_link_text %}<span class="badge badge-high">Text Mismatch</span>{% endif %}
+                {% if indicator.has_suspicious_tld %}<span class="badge badge-high">Suspicious TLD</span>{% endif %}
+                {% if indicator.redirect_target_domain %}<span class="badge badge-high">Redirect Param</span>{% endif %}
+                {% if indicator.brand_domain_mismatch %}<span class="badge badge-high">Brand in URL</span>{% endif %}
+                {% if indicator.has_brand_lookalike %}<span class="badge badge-high">Lookalike</span>{% endif %}
+                {% if not url_reasons and not url_notes %}<span class="muted">None</span>{% endif %}
+              </div>
+            </td>
+            <td>{{ (indicator.visible_text or "None")|mask_pii }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5">No URLs were found.</td></tr>
+          {% endfor %}
+        </table>
+      </div>
+    </section>
+
+    <section class="section-card">
+      <h2>HTML Obfuscation / Hidden Content</h2>
+      <p class="section-intro">Email HTML was parsed for structural signals only. It was not rendered, scripts were not executed, and remote images or CSS were not loaded.</p>
+      {% set html_signals = analysis.html_signals|default(none, true) %}
+      {% set html_findings = analysis.risk.factors|selectattr("category", "equalto", "HTML Obfuscation")|list %}
+      {% set privacy_findings = analysis.risk.factors|selectattr("category", "equalto", "Privacy")|list %}
+      {% if html_signals %}
+      <div class="table-wrap">
+        <table>
+          <tr><th>Signal</th><th>Evidence</th></tr>
+          <tr>
+            <td>Hidden or suppressed text</td>
+            <td>
+              {% if html_signals.hidden_text_evidence %}
+              <ul class="clean-list">
+                {% for item in html_signals.hidden_text_evidence[:5] %}<li>{{ item|mask_pii }}</li>{% endfor %}
+              </ul>
+              {% else %}
+              <span class="muted">Not detected</span>
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td>Invisible characters</td>
+            <td>Zero-width: {{ html_signals.zero_width_character_count }}; soft hyphen: {{ html_signals.soft_hyphen_count }}</td>
+          </tr>
+          <tr>
+            <td>Forms</td>
+            <td>
+              {% if html_signals.form_actions or html_signals.password_input_detected or html_signals.hidden_sensitive_input_names %}
+              <ul class="clean-list">
+                {% for action in html_signals.form_actions %}<li>Action: <code class="ioc">{{ action|mask_pii }}</code></li>{% endfor %}
+                {% if html_signals.password_input_detected %}<li>Password input detected</li>{% endif %}
+                {% for name in html_signals.hidden_sensitive_input_names %}<li>Hidden sensitive input: <code class="ioc">{{ name }}</code></li>{% endfor %}
+              </ul>
+              {% else %}
+              <span class="muted">Not detected</span>
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td>Meta refresh</td>
+            <td>
+              {% if html_signals.meta_refresh_urls %}
+              {% for target in html_signals.meta_refresh_urls %}<code class="ioc">{{ target|mask_pii }}</code>{% if not loop.last %}<br>{% endif %}{% endfor %}
+              {% else %}
+              <span class="muted">Not detected</span>
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td>Scripts and remote images</td>
+            <td>
+              Script tags: {{ html_signals.script_tag_count }};
+              remote images: {{ html_signals.remote_images|length }};
+              tracking-like images: {{ html_signals.tracking_images|length }}
+            </td>
+          </tr>
+          <tr>
+            <td>Comments and invisible spans</td>
+            <td>
+              Comments: {{ html_signals.comment_count }} ({{ html_signals.comment_text_bytes }} bytes);
+              invisible spans: {{ html_signals.invisible_span_count }}
+            </td>
+          </tr>
+        </table>
+      </div>
+      {% else %}
+      <p>No HTML body was present or parsed.</p>
+      {% endif %}
+      {% if html_findings or privacy_findings %}
+      <h3>HTML and Privacy Findings</h3>
+      <ul class="clean-list">
+        {% for finding in html_findings + privacy_findings %}
+        <li><strong>{{ finding.description }}</strong>: {{ finding.evidence|mask_pii }}</li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">No HTML obfuscation findings were generated.</p>
+      {% endif %}
+    </section>
+
+    <section class="section-card">
+      <h2>Privacy / PII Masking Note</h2>
+      <p class="section-intro">{{ report.privacy_note }}</p>
+    </section>
+
+    <section class="section-card">
+      <h2>Domain Indicators</h2>
+      <div class="table-wrap">
+        <table>
+          <tr><th>Domain</th><th>Registered Domain</th><th>Sources</th><th>Notes</th></tr>
+          {% for indicator in analysis.domain_indicators %}
+          <tr>
+            <td><code class="ioc">{{ indicator.domain }}</code></td>
+            <td><code class="ioc">{{ indicator.registered_domain }}</code></td>
+            <td>{{ indicator.sources|join_list }}</td>
+            <td>{{ indicator.notes|join_list }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4">No domains were extracted.</td></tr>
+          {% endfor %}
+        </table>
+      </div>
+    </section>
+
+    <section class="section-card">
+      <h2>Received Chain</h2>
+      <div class="table-wrap">
+        <table class="wide-table">
+          <tr><th>#</th><th>From</th><th>By</th><th>IPs</th><th>Timestamp</th><th>Raw Evidence</th></tr>
+          {% for hop in analysis.parsed_email.received_hops %}
+          <tr>
+            <td>{{ loop.index }}</td>
+            <td><code class="ioc">{{ hop.from_host or "Unknown" }}</code></td>
+            <td><code class="ioc">{{ hop.by_host or "Unknown" }}</code></td>
+            <td>{% for ip in hop.ip_addresses %}<code class="ioc">{{ ip }}</code>{% if not loop.last %} {% endif %}{% else %}Unknown{% endfor %}</td>
+            <td>{{ hop.timestamp or "Unknown" }}</td>
+            <td>{{ hop.raw|mask_pii }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6">No Received headers were found.</td></tr>
+          {% endfor %}
+        </table>
+      </div>
+    </section>
+
+    <section class="section-card">
+      <h2>Attachment Risk</h2>
+      <p class="section-intro">Attachment analysis is metadata-only. Files were not opened, executed, extracted, or inspected for macros.</p>
+      {% set attachment_findings = analysis.risk.factors|selectattr("category", "equalto", "Attachment")|list %}
+      {% if attachment_findings %}
+      <ul class="clean-list">
+        {% for finding in attachment_findings %}
+        <li><strong>{{ finding.description }}</strong>: {{ finding.evidence|mask_pii }}</li>
+        {% endfor %}
+      </ul>
+      {% elif analysis.parsed_email.attachments %}
+      <p class="muted">Attachments were present, but no metadata-based attachment risk finding was generated.</p>
+      {% else %}
+      <p class="muted">No attachments were found.</p>
+      {% endif %}
+    </section>
+
+    <section class="section-card">
+      <h2>Attachment Metadata</h2>
+      <div class="table-wrap">
+        <table>
+          <tr><th>Filename</th><th>Extension</th><th>Content Type</th><th>Size</th><th>Disposition</th><th>Risk Category</th><th>Finding</th></tr>
+          {% for attachment in analysis.parsed_email.attachments %}
+          {% set attachment_reasons = attachment.risk_reasons|default([], true) %}
+          <tr>
+            <td><code class="ioc">{{ attachment.filename }}</code></td>
+            <td><code class="ioc">{{ attachment.extension|default("", true) or "Unknown" }}</code></td>
+            <td>{{ attachment.content_type }}</td>
+            <td>{{ attachment.size_bytes }} bytes</td>
+            <td>{{ attachment.content_disposition or "Unknown" }}</td>
+            <td>{{ attachment.risk_category|default("", true) or "None" }}</td>
+            <td>
+              {% if attachment_reasons %}
+              <ul class="clean-list">
+                {% for reason in attachment_reasons %}<li>{{ reason }}</li>{% endfor %}
+              </ul>
+              {% elif attachment.suspicious_reason %}
+              <span class="badge badge-high">{{ attachment.suspicious_reason }}</span>
+              {% else %}
+              <span class="badge badge-low">No metadata risk detected</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7">No attachments were found.</td></tr>
+          {% endfor %}
+        </table>
+      </div>
+    </section>
+
+    <section class="section-card">
+      <h2>Full Evidence Table</h2>
+      {% set groups = analysis.evidence_items|evidence_groups %}
+      {% if groups %}
+        {% for group in groups %}
+        <div class="evidence-group">
+          <h3>{{ group["category"] }}</h3>
+          <div class="table-wrap">
+            <table>
+              <tr><th>Indicator</th><th>Severity</th><th>Details</th></tr>
+              {% for item in group["items"] %}
+              <tr>
+                <td><code class="ioc">{{ item.indicator|mask_pii }}</code></td>
+                <td><span class="badge badge-{{ item.severity|badge_class }}">{{ item.severity }}</span></td>
+                <td>{{ item.details|mask_pii }}</td>
+              </tr>
+              {% endfor %}
+            </table>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+      <p>No evidence items were generated.</p>
+      {% endif %}
+    </section>
+
+    <section class="section-card">
+      <h2>Remediation Steps</h2>
+      <ol class="clean-list">
+        {% for step in analysis.remediation_steps %}
+        <li>{{ step }}</li>
+        {% endfor %}
+      </ol>
+    </section>
+
+    <section class="section-card">
+      <h2>Limitations</h2>
+      <ul class="clean-list">
+        {% for item in report.limitations %}
+        <li>{{ item }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+  </main>
+  <footer class="report-footer">
+    Generated by Phishing Email Triage Analyzer<br>
+    Created by Abdullah Asiri | Instagram: @0nl | GitHub: nn8t
+  </footer>
+</body>
+</html>

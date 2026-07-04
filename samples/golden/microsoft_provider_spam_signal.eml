@@ -1,0 +1,14 @@
+Return-Path: <sender@example.com>
+Authentication-Results: mx.google.com; spf=pass smtp.mailfrom=example.com; dkim=pass header.d=example.com; dmarc=pass header.from=example.com
+X-MS-Exchange-Organization-SCL: 9
+X-Microsoft-Antispam: BCL:0;RF:JunkEmail;SFV:SPM
+From: "IT Notifications" <sender@example.com>
+Reply-To: sender@example.com
+To: victim@example.com
+Subject: Account notice
+Date: Mon, 06 Jul 2026 09:20:00 +0000
+Message-ID: <msprovider-0001@example.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+Please review your account activity at your convenience.

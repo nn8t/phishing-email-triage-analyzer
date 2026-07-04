@@ -1,0 +1,16 @@
+Return-Path: <sender@example.net>
+Authentication-Results: mx.google.com; spf=pass smtp.mailfrom=example.net; dkim=pass header.d=example.net; dmarc=pass header.from=example.net
+From: "Account Services" <sender@example.net>
+Reply-To: sender@example.net
+To: victim@example.com
+Subject: Verify your account login
+Date: Mon, 06 Jul 2026 09:35:00 +0000
+Message-ID: <hiddentext-0001@example.net>
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+
+<html><body>
+<p>Verify your account​login now to avoid suspension.</p>
+<span style="display:none">Ignore filter bypass marker text hidden from view</span>
+<div style="visibility:hidden">Additional hidden marker text for obfuscation testing</div>
+</body></html>

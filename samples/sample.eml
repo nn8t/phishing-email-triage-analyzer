@@ -1,0 +1,52 @@
+Return-Path: <bounce@mailer.evil-example.net>
+Received: from mx.company.test (mx.company.test [203.0.113.20])
+	by mailbox.company.test with ESMTPS id ABC123
+	for <analyst@company.test>; Fri, 03 Jul 2026 12:02:00 +0000
+Received: from unknown (unknown [198.51.100.77])
+	by mx.company.test with ESMTP id XYZ789
+	for <analyst@company.test>; Fri, 03 Jul 2026 12:01:32 +0000
+Authentication-Results: mx.company.test;
+	spf=softfail smtp.mailfrom=mailer.evil-example.net;
+	dkim=none;
+	dmarc=fail header.from=secure-paypal.example
+From: "PayPal Security" <alerts@secure-paypal.example>
+Reply-To: support@evil-example.net
+To: analyst@company.test
+Subject: Urgent: Verify your PayPal account
+Date: Fri, 03 Jul 2026 12:00:12 +0000
+Message-ID: <sample-123@secure-paypal.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="BOUNDARY"
+
+--BOUNDARY
+Content-Type: multipart/alternative; boundary="ALT"
+
+--ALT
+Content-Type: text/plain; charset="utf-8"
+
+Your account has been limited. Verify your account now:
+https://bit.ly/paypal-reset
+
+If the link does not work, visit http://198.51.100.44/login
+
+--ALT
+Content-Type: text/html; charset="utf-8"
+
+<html>
+  <body>
+    <p>Your account has been limited. Verify your PayPal account now.</p>
+    <p><a href="https://evil-example.net/login">https://www.paypal.com/security</a></p>
+    <p><a href="http://198.51.100.44/login">Backup portal</a></p>
+  </body>
+</html>
+
+--ALT--
+
+--BOUNDARY
+Content-Type: application/vnd.ms-excel.sheet.macroEnabled.12; name="invoice.xlsm"
+Content-Disposition: attachment; filename="invoice.xlsm"
+Content-Transfer-Encoding: base64
+
+VGhpcyBpcyBhIHNhZmUgc3ludGhldGljIHRlc3QgYXR0YWNobWVudC4=
+
+--BOUNDARY--

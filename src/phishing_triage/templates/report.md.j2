@@ -1,0 +1,417 @@
+# Phishing Email Triage Report
+
+## Summary
+
+| Field | Value |
+| --- | --- |
+| Tool | Phishing Email Triage Analyzer |
+| File analyzed | `{{ analysis.parsed_email.file_name|mask_pii|md_cell }}` |
+| Generated | {{ analysis.generated_at.isoformat()|md_cell }} |
+| Risk score | **{{ analysis.risk.score }}/100** |
+| Risk level | **{{ analysis.risk.level|md_cell }}** |
+| Assessment verdict | **{{ analysis.risk.assessment_verdict|md_cell }}** |
+| Sender domain | `{{ (analysis.parsed_email.from_domain or "Unknown")|md_cell }}` |
+| URLs found | {{ analysis.url_indicators|length }} |
+| Attachments | {{ analysis.parsed_email.attachments|length }} |
+
+## Executive Summary
+
+{{ report.executive_summary|mask_pii|md_cell }}
+
+| Context | Value |
+| --- | --- |
+| Authentication evidence | {{ report.authentication_status|title|md_cell }} |
+| Provider signals | {{ report.provider_signal_status|md_cell }} |
+| Score floor | {{ report.score_floor_applied if report.score_floor_applied else "Not applied" }} |
+| Dangerous indicators | {{ "Found" if report.dangerous_indicators_found else "Not found" }} |
+
+## Assessment Verdict
+
+| Field | Value |
+| --- | --- |
+| Verdict | **{{ analysis.risk.assessment_verdict|md_cell }}** |
+| Final risk level | **{{ analysis.risk.level|md_cell }}** |
+| Final score | {{ analysis.risk.score }}/100 |
+| Interpretation | This report is a triage aid. Authentication, provider, sender, URL, attachment, and content evidence should be reviewed together before action is taken. |
+
+## Top Reasons
+
+{% if report.top_reasons %}
+| Rule | Title | Category | Severity | Score Impact | Floor | Evidence |
+| --- | --- | --- | --- | ---: | --- | --- |
+{% for reason in report.top_reasons %}
+| `{{ reason.rule_id|md_cell }}` | **{{ reason.title|md_cell }}** | {{ reason.category|md_cell }} | {{ reason.severity|md_cell }} | {{ "+" if reason.score_delta > 0 else "" }}{{ reason.score_delta }} | {% if reason.floor %}Final score at least {{ reason.floor }}{% else %}None{% endif %} | {{ reason.evidence|mask_pii|md_cell }} |
+{% endfor %}
+{% else %}
+No scored findings were generated. Continue reviewing sender identity, links, and authentication context before treating the message as safe.
+{% endif %}
+
+## Immediate Remediation
+
+{% for step in report.immediate_remediation %}
+{{ loop.index }}. {{ step|md_cell }}
+{% endfor %}
+
+Full supporting details are grouped in the Full Evidence Table section.
+
+## Scoring Breakdown
+
+{% set score_before_floor = analysis.risk.score_before_floor|default(0, true) %}
+{% set score_floor_applied = analysis.risk.score_floor_applied|default(0, true) %}
+
+| Rule | Category | Severity | Score Impact | Floor | Evidence |
+| --- | --- | --- | ---: | ---: | --- |
+{% for finding in analysis.risk.findings %}
+| `{{ finding.rule_id|md_cell }}` | {{ finding.category|md_cell }} | {{ finding.severity|md_cell }} | {{ "+" if finding.score_delta > 0 else "" }}{{ finding.score_delta }} | {{ finding.optional_score_floor if finding.optional_score_floor is not none else "-" }} | {{ finding.evidence_message|mask_pii|md_cell }} |
+{% else %}
+|  |  |  |  |  | No findings were generated. |
+{% endfor %}
+
+| Field | Value |
+| --- | --- |
+| Base score | 0 |
+| Score before floor | {{ score_before_floor }} |
+| Score floor applied | {{ score_floor_applied if score_floor_applied else "None" }} |
+| Final score | {{ analysis.risk.score }} |
+| Final risk level | **{{ analysis.risk.level|md_cell }}** |
+| Final verdict | **{{ analysis.risk.assessment_verdict|md_cell }}** |
+
+{% if score_floor_applied %}
+Score floor applied: this finding requires the final score to be at least {{ score_floor_applied }}.
+{% else %}
+No score floor was applied.
+{% endif %}
+
+{% if report.scoring_notes %}
+{% for note in report.scoring_notes %}
+- {{ note|md_cell }}
+{% endfor %}
+{% endif %}
+
+## Provider Security Signals
+
+{% set provider = analysis.risk.provider_signals|default(none, true) %}
+{% set provider_name = provider.provider_name|default("", true) if provider else "" %}
+{% if provider_name %}
+{% set microsoft_scl = provider.microsoft_scl|default(none) %}
+{% set proton_spam_score = provider.proton_spam_score|default(none) %}
+| Field | Value |
+| --- | --- |
+| Provider | `{{ provider_name|md_cell }}` |
+| Microsoft SCL | {{ microsoft_scl if microsoft_scl is not none else "Not present" }} |
+| JunkEmail detected | {{ "Yes" if provider.microsoft_junk_email_detected|default(false) else "No" }} |
+| dest:J detected | {{ "Yes" if provider.microsoft_dest_j_detected|default(false) else "No" }} |
+| SID result | `{{ (provider.microsoft_sid_result|default("", true) or "Not present")|md_cell }}` |
+| Sender IP | `{{ (provider.microsoft_sender_ip|default("", true) or "Not present")|md_cell }}` |
+| AuthAs | `{{ (provider.microsoft_auth_as|default("", true) or "Not present")|md_cell }}` |
+| Proton X-Spam | {{ "Yes" if provider.proton_spam_yes|default(false) else "No" }} |
+| Proton spam score | {{ proton_spam_score if proton_spam_score is not none else "Not present" }} |
+| Proton spam action | `{{ (provider.proton_spam_action|default("", true) or "Not present")|md_cell }}` |
+| Proton origin | `{{ (provider.proton_origin|default("", true) or "Not present")|md_cell }}` |
+
+{% set provider_findings = analysis.risk.factors|selectattr("category", "equalto", "Provider Security")|list %}
+{% if provider_findings %}
+{% for factor in provider_findings %}
+- {{ factor.description|md_cell }}: {{ factor.evidence|mask_pii|md_cell }}
+{% endfor %}
+{% elif analysis.risk.factors|selectattr("category", "equalto", "Content")|list or analysis.risk.factors|selectattr("category", "equalto", "URL")|list %}
+Provider spam score is low, but strong content and URL indicators are present. Provider verdict should not override phishing evidence.
+{% endif %}
+{% else %}
+No Microsoft or ProtonMail provider spam-filter headers were present on this message.
+{% endif %}
+
+## Brand Impersonation / Brand Alignment
+
+{% set brand_signals = analysis.brand_signals|default([], true) %}
+{% if brand_signals %}
+| Brand | Matched | Expected Domains | Sender Domain | Link Domains | Alignment | Unrelated Link Domains |
+| --- | --- | --- | --- | --- | --- | --- |
+{% for signal in brand_signals %}
+| {{ signal.brand_name|md_cell }} | {{ signal.matched_text|mask_pii|md_cell }} ({{ signal.matched_source|md_cell }}) | `{{ signal.expected_domains|join_list|md_cell }}` | `{{ (signal.sender_domain or "Unknown")|md_cell }}` | `{{ signal.link_domains|join_list|md_cell }}` | Sender {{ "aligned" if signal.aligned_sender else "not aligned" }}; links {{ "aligned" if signal.aligned_links else "not aligned" }}{% if signal.impersonation_suspected %}; mismatch observed{% endif %} | `{{ signal.unrelated_links|join_list|md_cell }}` |
+{% endfor %}
+
+{% set brand_findings = analysis.risk.factors|selectattr("category", "equalto", "Brand Impersonation")|list %}
+{% if brand_findings %}
+{% for factor in brand_findings %}
+- {{ factor.description|md_cell }}: {{ factor.evidence|mask_pii|md_cell }}
+{% endfor %}
+{% endif %}
+{% else %}
+No known brand claim or brand-domain alignment signal was identified.
+{% endif %}
+
+## Trust Signals
+
+{% set trust_reduction = analysis.risk.trust_reduction|default(none, true) %}
+{% if analysis.risk.trust_signals %}
+{% for signal in analysis.risk.trust_signals %}
+- {{ signal|mask_pii|md_cell }}
+{% endfor %}
+{% else %}
+- No strong trust signals were identified.
+{% endif %}
+
+| Field | Value |
+| --- | --- |
+| Raw trust reduction (before cap) | {{ trust_reduction.raw_reduction|default(0, true) if trust_reduction else 0 }} |
+| Applied trust reduction | {{ trust_reduction.applied_reduction|default(0, true) if trust_reduction else 0 }}{% if trust_reduction and trust_reduction.capped|default(false) %} (capped){% endif %} |
+| Trust reduction blocked | {{ "Yes" if trust_reduction and trust_reduction.blocked|default(false) else "No" }} |
+
+{% if trust_reduction and trust_reduction.blocked|default(false) %}
+{{ trust_reduction.blocked_reason|default("Trust reduction was not applied because suspicious indicators are present.", true)|md_cell }}
+{% endif %}
+
+## Sender Infrastructure / ESP / SaaS Context
+
+{% set esp_context = analysis.risk.esp_context|default(none, true) %}
+{% if esp_context and esp_context.detected|default(false) %}
+| Field | Value |
+| --- | --- |
+| ESP/SaaS infrastructure detected | Yes |
+| Provider | `{{ (esp_context.provider_name|default("", true) or esp_context.matched_domain|default("", true))|md_cell }}` |
+| Matched domain | `{{ (esp_context.matched_domain|default("", true) or "Unknown")|md_cell }}` |
+| Signal source | {{ (esp_context.matched_signal_type|default("", true) or "Unknown")|md_cell }} |
+| Used as a positive trust signal | No |
+| Platform authenticated (trusted) | {{ "Yes" if esp_context.is_platform_authenticated|default(false) else "No" }} |
+| Claimed brand aligns with platform | {{ "Yes" if esp_context.is_brand_aligned|default(false) else "No" }} |
+| Possible ESP/SaaS abuse suspected | {{ "Yes" if esp_context.is_possible_saas_abuse|default(false) else "No" }} |
+{% else %}
+No known ESP/SaaS infrastructure was detected from Return-Path, trusted Authentication-Results, DKIM, or Message-ID signals.
+{% endif %}
+
+{% if analysis.risk.esp_findings %}
+{% for finding in analysis.risk.esp_findings %}
+- {{ finding|mask_pii|md_cell }}
+{% endfor %}
+{% endif %}
+
+Known ESP/SaaS infrastructure is delivery context only. Authentication passing for the platform does not prove the claimed brand authorized the message.
+
+## Technical Details / Metadata
+
+The following sections preserve sender, authentication, alignment, URL, attachment, HTML, domain, and routing details used for triage. User-controlled email content is escaped and email HTML is not rendered.
+
+## Sender Analysis
+
+| Field | Value |
+| --- | --- |
+| From header | `{{ (analysis.parsed_email.from_header or "Not present")|md_cell }}` |
+| From email | `{{ (analysis.parsed_email.from_email or "Unknown")|md_cell }}` |
+| From domain | `{{ (analysis.parsed_email.from_domain or "Unknown")|md_cell }}` |
+| Reply-To | `{{ (analysis.parsed_email.reply_to_email or analysis.parsed_email.reply_to_header or "Not present")|md_cell }}` |
+| Reply-To domain | `{{ (analysis.parsed_email.reply_to_domain or "Unknown")|md_cell }}` |
+| Return-Path | `{{ (analysis.parsed_email.return_path_email or analysis.parsed_email.return_path_header or "Not present")|md_cell }}` |
+| Return-Path domain | `{{ (analysis.parsed_email.return_path_domain or "Unknown")|md_cell }}` |
+| Subject | {{ (analysis.parsed_email.subject or "Not present")|md_cell }} |
+| Date | {{ (analysis.parsed_email.date or "Not present")|md_cell }} |
+| Message-ID | `{{ (analysis.parsed_email.message_id or "Not present")|md_cell }}` |
+
+## Authentication Results
+
+| Method | Result | Status | Domain |
+| --- | --- | --- | --- |
+{% for finding in analysis.authentication.findings() %}
+| {{ finding.method|md_cell }} | {{ finding|auth_result_label|md_cell }} | {{ finding.status|md_cell }} | `{{ (finding.domain or "Unknown")|md_cell }}` |
+{% endfor %}
+
+{% for finding in analysis.authentication.findings() %}
+### {{ finding.method }} Evidence
+
+- Result interpretation: {{ finding|auth_result_label|md_cell }}
+- Details: {{ finding.details|md_cell }}
+{% if finding.record %}
+- DNS record: `{{ finding.record|md_cell }}`
+{% endif %}
+{% if finding.evidence %}
+{% for item in finding.evidence %}
+- {{ item|md_cell }}
+{% endfor %}
+{% else %}
+- No additional evidence was available.
+{% endif %}
+
+{% endfor %}
+## Authentication Trust Boundary
+
+Authentication-Results headers are self-reported by whichever mail server writes them, so a saved `.eml` file can
+contain a header forged by the original sender. Only a header whose authserv-id matches a configured trusted
+receiving provider is used as SPF/DKIM/DMARC evidence.
+
+| Field | Value |
+| --- | --- |
+| Authentication source | **{{ analysis.authentication.trust.authentication_source|md_cell }}** |
+| Trusted authserv-id used | `{{ (analysis.authentication.trust.selected_trusted_authserv_id or "None")|md_cell }}` |
+| Trusted headers | {{ analysis.authentication.trust.trusted_headers|length }} |
+| Untrusted headers | {{ analysis.authentication.trust.untrusted_headers|length }} |
+| Unknown/malformed headers | {{ analysis.authentication.trust.unknown_headers|length }} |
+| Selected SPF result | `{{ (analysis.authentication.trust.spf_result or "Not available")|md_cell }}` |
+| Selected DKIM result | `{{ (analysis.authentication.trust.dkim_result or "Not available")|md_cell }}` |
+| Selected DMARC result | `{{ (analysis.authentication.trust.dmarc_result or "Not available")|md_cell }}` |
+
+{% if analysis.authentication.trust.dmarc_result == "bestguesspass" %}
+DMARC bestguesspass was observed. It is provider-inferred and was not treated as a full DMARC pass.
+Classification: weak/inferred alignment - not used as a strong trust signal.
+{% endif %}
+{% if analysis.authentication.trust.ignored_headers %}
+### Ignored Authentication-Results Headers
+
+{% for header in analysis.authentication.trust.ignored_headers %}
+- Untrusted Authentication-Results header observed. It was not used as a trust signal.
+  authserv-id: `{{ (header.authserv_id or "Unknown")|md_cell }}` - {{ header.raw|mask_pii|md_cell }}
+{% endfor %}
+{% endif %}
+{% if analysis.authentication.trust.notes %}
+{% for note in analysis.authentication.trust.notes %}
+- {{ note|md_cell }}
+{% endfor %}
+{% endif %}
+
+## Domain Alignment
+
+| Check | Result |
+| --- | --- |
+| From vs Reply-To | {{ ("Mismatch" if analysis.alignment.reply_to_mismatch else "Aligned or unavailable")|md_cell }} |
+| From vs Return-Path | {% if analysis.alignment.return_path_mismatch and analysis.risk.known_esp_return_path %}Third-party sender infrastructure detected{% else %}{{ ("Mismatch" if analysis.alignment.return_path_mismatch else "Aligned or unavailable")|md_cell }}{% endif %} |
+{% for detail in analysis.alignment.details %}
+| Evidence | {% if "Return-Path" in detail and analysis.risk.known_esp_return_path %}Return-Path uses known ESP/SaaS infrastructure. This is delivery infrastructure context only and does not prove the message is safe.{% else %}{{ detail|mask_pii|md_cell }}{% endif %} |
+{% endfor %}
+
+## URL Risk Signals
+
+{% if analysis.url_indicators %}
+| Original URL | Host | Registered Domain | Decoded Hostname | Redirect Target | Risk Evidence |
+| --- | --- | --- | --- | --- | --- |
+{% for indicator in analysis.url_indicators %}
+{% set url_reasons = indicator.reasons|default([], true) %}
+{% set url_notes = indicator.notes|default([], true) %}
+| `{{ indicator.url|mask_pii|md_cell }}` | `{{ (indicator.hostname or indicator.domain or "Unknown")|md_cell }}` | `{{ (indicator.registered_domain or "Unknown")|md_cell }}` | `{{ (indicator.decoded_hostname or "Not present")|md_cell }}` | {% if indicator.redirect_target_domain %}`{{ indicator.redirect_target_domain|md_cell }}`{% else %}None{% endif %} | {% if url_reasons or url_notes %}{{ (url_reasons + url_notes)|join_list("; ")|mask_pii|md_cell }}{% else %}No URL-specific parser risk signal.{% endif %} |
+{% endfor %}
+{% else %}
+No URLs were found.
+{% endif %}
+
+## URL Indicators
+
+| URL | Source | Domain | Indicators | Visible Text |
+| --- | --- | --- | --- | --- |
+{% for indicator in analysis.url_indicators %}
+{% set url_reasons = indicator.reasons|default([], true) %}
+{% set url_notes = indicator.notes|default([], true) %}
+| `{{ indicator.url|mask_pii|md_cell }}` | {{ indicator.source|source_label|md_cell }} | `{{ (indicator.domain or "Unknown")|md_cell }}` | {{ (url_reasons + url_notes)|join_list("; ")|mask_pii|md_cell }} | {{ (indicator.visible_text or "None")|mask_pii|md_cell }} |
+{% else %}
+|  |  |  |  | No URLs were found. |
+{% endfor %}
+
+## HTML Obfuscation / Hidden Content
+
+Email HTML was parsed for structural signals only. It was not rendered, scripts were not executed, and remote images or CSS were not loaded.
+
+{% set html_signals = analysis.html_signals|default(none, true) %}
+{% set html_findings = analysis.risk.factors|selectattr("category", "equalto", "HTML Obfuscation")|list %}
+{% set privacy_findings = analysis.risk.factors|selectattr("category", "equalto", "Privacy")|list %}
+{% if html_signals %}
+| Signal | Evidence |
+| --- | --- |
+| Hidden or suppressed text | {% if html_signals.hidden_text_evidence %}{{ html_signals.hidden_text_evidence[:5]|join_list("; ")|mask_pii|md_cell }}{% else %}Not detected{% endif %} |
+| Invisible characters | Zero-width: {{ html_signals.zero_width_character_count }}; soft hyphen: {{ html_signals.soft_hyphen_count }} |
+| Forms | {% if html_signals.form_actions or html_signals.password_input_detected or html_signals.hidden_sensitive_input_names %}{{ html_signals.form_actions|join_list("; ")|mask_pii|md_cell }}{% if html_signals.password_input_detected %}; Password input detected{% endif %}{% if html_signals.hidden_sensitive_input_names %}; Hidden sensitive inputs: {{ html_signals.hidden_sensitive_input_names|join_list("; ")|md_cell }}{% endif %}{% else %}Not detected{% endif %} |
+| Meta refresh | {% if html_signals.meta_refresh_urls %}{{ html_signals.meta_refresh_urls|join_list("; ")|mask_pii|md_cell }}{% else %}Not detected{% endif %} |
+| Scripts and remote images | Script tags: {{ html_signals.script_tag_count }}; remote images: {{ html_signals.remote_images|length }}; tracking-like images: {{ html_signals.tracking_images|length }} |
+| Comments and invisible spans | Comments: {{ html_signals.comment_count }} ({{ html_signals.comment_text_bytes }} bytes); invisible spans: {{ html_signals.invisible_span_count }} |
+{% else %}
+No HTML body was present or parsed.
+{% endif %}
+
+{% if html_findings or privacy_findings %}
+{% for finding in html_findings + privacy_findings %}
+- **{{ finding.description|md_cell }}**: {{ finding.evidence|mask_pii|md_cell }}
+{% endfor %}
+{% else %}
+No HTML obfuscation findings were generated.
+{% endif %}
+
+## Privacy / PII Masking Note
+
+{{ report.privacy_note|md_cell }}
+
+## Domain Indicators
+
+| Domain | Registered Domain | Sources | Notes |
+| --- | --- | --- | --- |
+{% for indicator in analysis.domain_indicators %}
+| `{{ indicator.domain|md_cell }}` | `{{ indicator.registered_domain|md_cell }}` | {{ indicator.sources|join_list|md_cell }} | {{ indicator.notes|join_list|md_cell }} |
+{% else %}
+|  |  |  | No domains were extracted. |
+{% endfor %}
+
+## Received Chain
+
+| # | From | By | IPs | Timestamp | Raw Evidence |
+| ---: | --- | --- | --- | --- | --- |
+{% for hop in analysis.parsed_email.received_hops %}
+| {{ loop.index }} | `{{ (hop.from_host or "Unknown")|md_cell }}` | `{{ (hop.by_host or "Unknown")|md_cell }}` | `{{ hop.ip_addresses|join_list|md_cell }}` | {{ (hop.timestamp or "Unknown")|md_cell }} | {{ hop.raw|mask_pii|md_cell }} |
+{% else %}
+|  |  |  |  |  | No Received headers were found. |
+{% endfor %}
+
+## Attachment Risk
+
+Attachment analysis is metadata-only. Files were not opened, executed, extracted, or inspected for macros.
+
+{% set attachment_findings = analysis.risk.factors|selectattr("category", "equalto", "Attachment")|list %}
+{% if attachment_findings %}
+{% for finding in attachment_findings %}
+- **{{ finding.description|md_cell }}**: {{ finding.evidence|mask_pii|md_cell }}
+{% endfor %}
+{% elif analysis.parsed_email.attachments %}
+Attachments were present, but no metadata-based attachment risk finding was generated.
+{% else %}
+No attachments were found.
+{% endif %}
+
+## Attachment Metadata
+
+| Filename | Extension | Content Type | Size | Disposition | Risk Category | Finding |
+| --- | --- | --- | ---: | --- | --- | --- |
+{% for attachment in analysis.parsed_email.attachments %}
+{% set attachment_reasons = attachment.risk_reasons|default([], true) %}
+| `{{ attachment.filename|md_cell }}` | `{{ (attachment.extension|default("", true) or "Unknown")|md_cell }}` | {{ attachment.content_type|md_cell }} | {{ attachment.size_bytes }} bytes | {{ (attachment.content_disposition or "Unknown")|md_cell }} | {{ (attachment.risk_category|default("", true) or "None")|md_cell }} | {% if attachment_reasons %}{{ attachment_reasons|join_list("; ")|md_cell }}{% else %}{{ (attachment.suspicious_reason or "No metadata risk detected")|md_cell }}{% endif %} |
+{% else %}
+|  |  |  |  |  |  | No attachments were found. |
+{% endfor %}
+
+## Full Evidence Table
+
+{% set groups = analysis.evidence_items|evidence_groups %}
+{% if groups %}
+{% for group in groups %}
+### {{ group["category"] }}
+
+| Indicator | Severity | Details |
+| --- | --- | --- |
+{% for item in group["items"] %}
+| `{{ item.indicator|mask_pii|md_cell }}` | {{ item.severity|md_cell }} | {{ item.details|mask_pii|md_cell }} |
+{% endfor %}
+
+{% endfor %}
+{% else %}
+No evidence items were generated.
+{% endif %}
+
+## Remediation Steps
+
+{% for step in analysis.remediation_steps %}
+{{ loop.index }}. {{ step }}
+{% endfor %}
+
+## Limitations
+
+{% for item in report.limitations %}
+- {{ item|md_cell }}
+{% endfor %}
+
+---
+
+Generated by Phishing Email Triage Analyzer  
+Created by Abdullah Asiri | Instagram: @0nl | GitHub: nn8t

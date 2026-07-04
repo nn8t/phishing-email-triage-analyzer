@@ -1,0 +1,14 @@
+Return-Path: <notice@phishing.test>
+Authentication-Results: mx.google.com; spf=pass smtp.mailfrom=phishing.test; dkim=pass header.d=phishing.test; dmarc=pass header.from=phishing.test
+From: "Trust Wallet Support" <notice@phishing.test>
+Reply-To: notice@phishing.test
+To: victim@example.com
+Subject: Trust Wallet verification required
+Date: Mon, 06 Jul 2026 09:10:00 +0000
+Message-ID: <trustwallet-0001@phishing.test>
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+Trust Wallet requires wallet verification. Connect your wallet and confirm
+your seed phrase now at https://trustwallet-login.phishing.test/connect-wallet
+to avoid wallet suspension.
